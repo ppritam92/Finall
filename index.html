@@ -472,7 +472,7 @@
 
     .admin-stats-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 16px;
       margin-bottom: 22px;
     }
@@ -546,6 +546,17 @@
 
     .btn-export-gh:hover { background: #115e59; }
 
+    .btn-download-excel {
+      background: #15803d;
+      color: var(--white);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .btn-download-excel:hover { background: #166534; }
+
     .gh-note {
       background: #f0fdfa;
       border: 1px solid #99f6e4;
@@ -567,7 +578,7 @@
     table.students-table {
       width: 100%;
       border-collapse: collapse;
-      min-width: 720px;
+      min-width: 880px;
     }
 
     .students-table th {
@@ -640,6 +651,26 @@
     .status-pill.inactive {
       background: #fee2e2;
       color: #991b1b;
+    }
+
+    .status-pill.attempted {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .status-pill.pending {
+      background: var(--slate-100);
+      color: var(--slate-500);
+    }
+
+    .score-cell-main {
+      font-weight: 700;
+      color: var(--navy-900);
+    }
+
+    .score-cell-sub {
+      font-size: 0.76rem;
+      color: var(--slate-500);
     }
 
     .action-btns {
@@ -1358,10 +1389,11 @@
       .cbt-workspace { grid-template-columns: 1fr; }
       .exam-specs-grid { grid-template-columns: repeat(2, 1fr); }
       .metrics-grid { grid-template-columns: repeat(2, 1fr); }
-      .admin-stats-grid { grid-template-columns: 1fr; }
+      .admin-stats-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
     @media (max-width: 520px) {
+      .admin-stats-grid { grid-template-columns: 1fr; }
       .portal-header { padding: 14px 16px; }
       .cbt-topbar { padding: 10px 14px; }
       .q-body { padding: 18px 16px; }
@@ -1576,6 +1608,12 @@
         </div>
         <div class="admin-stat-card">
           <div>
+            <div class="admin-stat-label">Tests Attempted</div>
+            <div id="statAttemptedStudents" class="admin-stat-num" style="color: #1d4ed8;">0</div>
+          </div>
+        </div>
+        <div class="admin-stat-card">
+          <div>
             <div class="admin-stat-label">Inactive / Blocked</div>
             <div id="statInactiveStudents" class="admin-stat-num" style="color: var(--danger);">0</div>
           </div>
@@ -1594,6 +1632,7 @@
         </div>
         <div class="admin-toolbar-actions">
           <button type="button" id="openAddStudentBtn" class="btn-add-student">+ Add New Student</button>
+          <button type="button" id="downloadExcelBtn" class="btn-download-excel">Download Excel Report</button>
           <button type="button" id="exportGithubBtn" class="btn-export-gh">Export / Publish for GitHub Pages</button>
         </div>
       </div>
@@ -1613,6 +1652,8 @@
               <th>Username</th>
               <th>Password</th>
               <th>Status</th>
+              <th>Test Attempt</th>
+              <th>Total Score</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -1727,6 +1768,7 @@
 
         <ul class="inst-list">
           <li>This test consists of <strong>10 Multiple Choice Questions</strong> from Odisha Geography.</li>
+          <li>Each aspirant is allowed only <strong>1 attempt</strong>. Once submitted, you cannot retake the test.</li>
           <li>Each correct answer awards <strong>+1.00 mark</strong>, each wrong answer deducts <strong>0.25 mark</strong>, and unattempted questions carry <strong>0 marks</strong>.</li>
           <li>The countdown timer at the top right will display the remaining time. When the timer reaches <strong>00:00</strong>, the test will be submitted automatically.</li>
           <li>You can navigate freely between questions using the <strong>Question Palette</strong> or the <strong>Previous / Save &amp; Next</strong> buttons.</li>
@@ -1923,8 +1965,7 @@
       { id: "aso12", name: "Aspirant 12", username: "aso12", password: "UL@6282", contact: "", status: "Active" },
       { id: "aso13", name: "Aspirant 13", username: "aso13", password: "UL@3573", contact: "", status: "Active" },
       { id: "aso14", name: "Aspirant 14", username: "aso14", password: "UL@7814", contact: "", status: "Active" },
-      { id: "aso15", name: "Aspirant 15", username: "aso15", password: "UL@5495", contact: "", status: "Active" },
-       { id: "aso15", name: "PRITAM", username: "aso15", password: "1111", contact: "", status: "Active" }
+      { id: "aso15", name: "Aspirant 15", username: "aso15", password: "UL@5495", contact: "", status: "Active" }
     ];
     /* DEFAULT_STUDENTS_END */
 
@@ -2062,9 +2103,11 @@
     const adminLogoutBtn = document.getElementById("adminLogoutBtn");
     const statTotalStudents = document.getElementById("statTotalStudents");
     const statActiveStudents = document.getElementById("statActiveStudents");
+    const statAttemptedStudents = document.getElementById("statAttemptedStudents");
     const statInactiveStudents = document.getElementById("statInactiveStudents");
     const studentSearchInput = document.getElementById("studentSearchInput");
     const openAddStudentBtn = document.getElementById("openAddStudentBtn");
+    const downloadExcelBtn = document.getElementById("downloadExcelBtn");
     const exportGithubBtn = document.getElementById("exportGithubBtn");
     const studentsTableBody = document.getElementById("studentsTableBody");
 
@@ -2447,6 +2490,13 @@
         return;
       }
 
+      if (match.attempted) {
+        const prevScore = typeof match.score === "number" ? match.score.toFixed(2) : "0.00";
+        studentLoginError.textContent = `You have already completed this test (Score: ${prevScore} / ${QUESTIONS.length.toFixed(2)}). Only 1 attempt is allowed per aspirant.`;
+        studentLoginError.classList.remove("hidden");
+        return;
+      }
+
       studentLoginError.classList.add("hidden");
       currentStudent = match;
       instStudentName.textContent = match.name;
@@ -2476,10 +2526,12 @@
     function renderAdminDashboard() {
       const total = students.length;
       const active = students.filter((s) => s.status === "Active").length;
+      const attempted = students.filter((s) => Boolean(s.attempted)).length;
       const inactive = total - active;
 
       statTotalStudents.textContent = total;
       statActiveStudents.textContent = active;
+      statAttemptedStudents.textContent = attempted;
       statInactiveStudents.textContent = inactive;
 
       const query = (studentSearchInput.value || "").trim().toLowerCase();
@@ -2494,7 +2546,7 @@
       if (filtered.length === 0) {
         studentsTableBody.innerHTML = `
           <tr>
-            <td colspan="5" style="text-align: center; padding: 28px; color: var(--slate-500);">
+            <td colspan="7" style="text-align: center; padding: 28px; color: var(--slate-500);">
               No matching students found. Click <strong>+ Add New Student</strong> to create one.
             </td>
           </tr>
@@ -2505,6 +2557,12 @@
       filtered.forEach((st) => {
         const isShown = revealedPasswords.has(st.id);
         const maskedPwd = isShown ? st.password : "•".repeat(Math.max(6, st.password.length));
+        const hasAttempted = Boolean(st.attempted);
+        const scoreHtml = hasAttempted && typeof st.score === "number"
+          ? `<div class="score-cell-main">${st.score.toFixed(2)} / ${QUESTIONS.length.toFixed(2)}</div>
+             <div class="score-cell-sub">Time: ${formatTime(st.timeTakenSeconds || 0)}</div>`
+          : `<span style="color: var(--slate-400);">—</span>`;
+
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td>
@@ -2526,9 +2584,16 @@
             </span>
           </td>
           <td>
+            <span class="status-pill ${hasAttempted ? "attempted" : "pending"}">
+              ${hasAttempted ? "Attempted" : "Not Attempted"}
+            </span>
+          </td>
+          <td>${scoreHtml}</td>
+          <td>
             <div class="action-btns">
               <button type="button" class="btn-tbl copy" data-action="copy" data-id="${st.id}">Copy Invite</button>
               <button type="button" class="btn-tbl" data-action="edit" data-id="${st.id}">Edit</button>
+              ${hasAttempted ? `<button type="button" class="btn-tbl" data-action="reset-attempt" data-id="${st.id}">Reset Attempt</button>` : ""}
               <button type="button" class="btn-tbl" data-action="toggle-status" data-id="${st.id}">
                 ${st.status === "Active" ? "Block" : "Activate"}
               </button>
@@ -2568,6 +2633,16 @@
         copyTextFallback(msg);
       } else if (action === "edit") {
         openStudentModal(st);
+      } else if (action === "reset-attempt") {
+        const updated = {
+          ...st,
+          attempted: false,
+          score: null,
+          timeTakenSeconds: null,
+          submittedAt: null
+        };
+        await saveStudentRecord(updated);
+        showToast(`Attempt reset for ${st.name}.`);
       } else if (action === "toggle-status") {
         const updated = { ...st, status: st.status === "Active" ? "Inactive" : "Active" };
         await saveStudentRecord(updated);
@@ -2577,6 +2652,91 @@
         deleteTargetName.textContent = `${st.name} (${st.username})`;
         deleteStudentModal.classList.remove("hidden");
       }
+    });
+
+    // Download Excel-compatible CSV Report with Rank, Aspirant Name, Scored Mark & Time Taken
+    downloadExcelBtn.addEventListener("click", () => {
+      const attemptedList = students
+        .filter((s) => Boolean(s.attempted) && typeof s.score === "number")
+        .sort((a, b) => {
+          if (b.score !== a.score) return b.score - a.score;
+          return (a.timeTakenSeconds || 0) - (b.timeTakenSeconds || 0);
+        });
+
+      const unattemptedList = students
+        .filter((s) => !s.attempted || typeof s.score !== "number")
+        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+      const csvEscape = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+      const headers = [
+        "Rank",
+        "Aspirant Name",
+        "Username",
+        "Test Status",
+        "Scored Mark",
+        "Max Marks",
+        "Time Taken",
+        "Submitted At"
+      ];
+
+      const rows = [headers.map(csvEscape).join(",")];
+
+      let currentRank = 0;
+      attemptedList.forEach((st, idx) => {
+        if (
+          idx > 0 &&
+          attemptedList[idx - 1].score === st.score &&
+          (attemptedList[idx - 1].timeTakenSeconds || 0) === (st.timeTakenSeconds || 0)
+        ) {
+          // Tie rank when both score and time taken are identical
+        } else {
+          currentRank = idx + 1;
+        }
+        const submittedStr = st.submittedAt ? new Date(st.submittedAt).toLocaleString() : "";
+        rows.push(
+          [
+            currentRank,
+            st.name,
+            st.username,
+            "Attempted",
+            st.score.toFixed(2),
+            QUESTIONS.length.toFixed(2),
+            formatTime(st.timeTakenSeconds || 0),
+            submittedStr
+          ]
+            .map(csvEscape)
+            .join(",")
+        );
+      });
+
+      unattemptedList.forEach((st) => {
+        rows.push(
+          [
+            "Not Attempted",
+            st.name,
+            st.username,
+            "Not Attempted",
+            "-",
+            QUESTIONS.length.toFixed(2),
+            "-",
+            "-"
+          ]
+            .map(csvEscape)
+            .join(",")
+        );
+      });
+
+      const csvContent = "\uFEFF" + rows.join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ASO_CBT_Odisha_Geography_Results.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Excel report downloaded!");
     });
 
     // Export / Publish for GitHub Pages (Always resets DOM to clean Student Login state)
@@ -2709,7 +2869,9 @@
         return;
       }
 
+      const existing = id ? students.find((s) => s.id === id) : null;
       const record = {
+        ...(existing || {}),
         id: id || `stu_${Date.now()}`,
         name,
         username,
@@ -2776,7 +2938,7 @@
           remainingSeconds = 0;
           timerText.textContent = "00:00";
           clearInterval(timerInterval);
-          submitExam();
+          submitExam(true);
           return;
         }
         timerText.textContent = formatTime(remainingSeconds);
@@ -2896,7 +3058,7 @@
       submitExam();
     });
 
-    function submitExam() {
+    function submitExam(isAutoSubmit = false) {
       if (testSubmitted) return;
       testSubmitted = true;
       clearInterval(timerInterval);
@@ -2959,6 +3121,23 @@
       metricUnattempted.textContent = unattempted;
       metricAccuracy.textContent = `${accuracy}%`;
       metricTimeTaken.textContent = formatTime(timeTakenSeconds);
+
+      // Record single attempt, score, and time taken for the aspirant
+      if (currentStudent) {
+        const updatedRecord = {
+          ...currentStudent,
+          attempted: true,
+          score: Number(exactScore.toFixed(2)),
+          timeTakenSeconds: timeTakenSeconds,
+          submittedAt: new Date().toISOString()
+        };
+        currentStudent = updatedRecord;
+        saveStudentRecord(updatedRecord);
+      }
+
+      if (isAutoSubmit) {
+        showToast("Time is up! Your test was automatically submitted.");
+      }
 
       showScreen("result");
     }
